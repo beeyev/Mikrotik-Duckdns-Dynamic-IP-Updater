@@ -25,25 +25,28 @@
 :local ipDetectService2 "https://ipv4.icanhazip.com/"
 
 # Online services which respond with your IPv6, two for redundancy
-:local ipv6DetectService1 "https://api64.ipify.org/"
+:local ipv6DetectService1 "https://api6.ipify.org/"
 :local ipv6DetectService2 "https://ipv6.icanhazip.com/"
 
 #-------------------------------------------------------------------------------
 
-:local previousIP; :local currentIP
+:local previousIP; :local currentIP; local ipField;
 # DuckDNS Full Domain (FQDN)
 :local duckdnsFullDomain "$duckdnsSubDomain.duckdns.org"
 
 :log warning message="START: DuckDNS.org DDNS Update"
 
 if ($ipv6mode = true) do={
+	:set ipField "ipv6";
 	:set ipDetectService1 $ipv6DetectService1;
 	:set ipDetectService2 $ipv6DetectService2;
 	:log error "DuckDNS: ipv6 mode enabled"
-}
 
-# Resolve current DuckDNS subdomain ip address
-:do {:set previousIP [:resolve $duckdnsFullDomain]} on-error={ :log warning "DuckDNS: Could not resolve dns name $duckdnsFullDomain" };
+	:do {:set previousIP [:resolve $duckdnsFullDomain type=ipv6]} on-error={ :log warning "DuckDNS: Could not resolve dns name $duckdnsFullDomain" };
+} else={
+	:set ipField "ip";
+	:do {:set previousIP [:resolve $duckdnsFullDomain type=ipv4]} on-error={ :log warning "DuckDNS: Could not resolve dns name $duckdnsFullDomain" };
+}
 
 # Detect our public IP adress useing special services
 :do {:set currentIP ([/tool fetch url=$ipDetectService1 output=user as-value]->"data")} on-error={
@@ -60,7 +63,7 @@ if ($ipv6mode = true) do={
 :if ($currentIP != $previousIP) do={
 	:log info "DuckDNS: Current IP $currentIP is not equal to previous IP, update needed"
 	:log info "DuckDNS: Sending update for $duckdnsFullDomain"
-	:local duckRequestUrl "https://www.duckdns.org/update\?domains=$duckdnsSubDomain&token=$duckdnsToken&ip=$currentIP&verbose=true"
+	:local duckRequestUrl "https://www.duckdns.org/update\?domains=$duckdnsSubDomain&token=$duckdnsToken&$ipField=$currentIP&verbose=true"
 	:log info "DuckDNS: using GET request: $duckRequestUrl"
 
 	:local duckResponse
